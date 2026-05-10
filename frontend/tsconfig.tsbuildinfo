@@ -1,0 +1,1 @@
+{"root":["./src/main.ts","./src/vite-env.d.ts","./src/api/index.ts","./src/types/memo.ts","./src/app.vue","./src/components/filtertabs.vue","./src/components/memocard.vue","./src/components/memoform.vue","./src/components/searchbar.vue"],"errors":true,"version":"6.0.3"}

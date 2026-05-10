@@ -27,14 +27,10 @@ public class MemoController {
             @RequestParam(required = false) Boolean completed,
             @RequestParam(required = false) String keyword) {
         
-        List<Memo> memos;
-        if (keyword != null && !keyword.trim().isEmpty()) {
-            memos = memoService.searchMemos(keyword.trim());
-        } else if (completed != null) {
-            memos = memoService.getMemosByCompleted(completed);
-        } else {
-            memos = memoService.getAllMemos();
-        }
+        String trimmedKeyword = (keyword != null && !keyword.trim().isEmpty()) ? keyword.trim() : null;
+        Boolean filterCompleted = completed;
+        
+        List<Memo> memos = memoService.searchMemos(trimmedKeyword, filterCompleted);
         return ResponseEntity.ok(memos);
     }
     
