@@ -7,6 +7,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.persistence.EntityManager;
+import javax.persistence.criteria.CriteriaBuilder;
+import javax.persistence.criteria.CriteriaQuery;
+import javax.persistence.criteria.Predicate;
+import javax.persistence.criteria.Root;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,9 +22,38 @@ import java.util.Optional;
 public class MemoService {
     
     private final MemoRepository memoRepository;
+    private final EntityManager entityManager;
     
     public List<Memo> getAllMemos() {
         return memoRepository.findAllByOrderByCreatedAtDesc();
+    }
+    
+    public List<Memo> getMemos(Boolean completed, String keyword) {
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<Memo> query = cb.createQuery(Memo.class);
+        Root<Memo> root = query.from(Memo.class);
+        
+        List<Predicate> predicates = new ArrayList<>();
+        
+        if (completed != null) {
+            predicates.add(cb.equal(root.get("completed"), completed));
+        }
+        
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            String keywordLower = "%" + keyword.trim().toLowerCase() + "%";
+            predicates.add(cb.or(
+                cb.like(cb.lower(root.get("title")), keywordLower),
+                cb.like(cb.lower(root.get("content")), keywordLower)
+            ));
+        }
+        
+        if (!predicates.isEmpty()) {
+            query.where(cb.and(predicates.toArray(new Predicate[0])));
+        }
+        
+        query.orderBy(cb.desc(root.get("createdAt")));
+        
+        return entityManager.createQuery(query).getResultList();
     }
     
     public Optional<Memo> getMemoById(Long id) {
@@ -68,13 +103,5 @@ public class MemoService {
                     memo.setCompleted(!memo.getCompleted());
                     return memoRepository.save(memo);
                 });
-    }
-    
-    public List<Memo> getMemosByCompleted(Boolean completed) {
-        return memoRepository.findByCompletedOrderByCreatedAtDesc(completed);
-    }
-    
-    public List<Memo> searchMemos(String keyword) {
-        return memoRepository.findByTitleContainingIgnoreCaseOrderByCreatedAtDesc(keyword);
     }
 }

@@ -10,8 +10,4 @@ import java.util.List;
 public interface MemoRepository extends JpaRepository<Memo, Long> {
     
     List<Memo> findAllByOrderByCreatedAtDesc();
-    
-    List<Memo> findByCompletedOrderByCreatedAtDesc(Boolean completed);
-    
-    List<Memo> findByTitleContainingIgnoreCaseOrderByCreatedAtDesc(String title);
 }
