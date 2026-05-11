@@ -20,21 +20,14 @@ public class MemoController {
     private final MemoService memoService;
     
     /**
-     * 获取所有备忘录
+     * 获取所有备忘录，支持按完成状态和关键词筛选
      */
     @GetMapping
     public ResponseEntity<List<Memo>> getAllMemos(
             @RequestParam(required = false) Boolean completed,
             @RequestParam(required = false) String keyword) {
         
-        List<Memo> memos;
-        if (keyword != null && !keyword.trim().isEmpty()) {
-            memos = memoService.searchMemos(keyword.trim());
-        } else if (completed != null) {
-            memos = memoService.getMemosByCompleted(completed);
-        } else {
-            memos = memoService.getAllMemos();
-        }
+        List<Memo> memos = memoService.getMemosByFilter(completed, keyword);
         return ResponseEntity.ok(memos);
     }
     
