@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { memoApi } from './api'
 import type { Memo, MemoDTO } from './types/memo'
 import MemoCard from './components/MemoCard.vue'
@@ -15,27 +15,6 @@ const editingMemo = ref<Memo | null>(null)
 const searchKeyword = ref('')
 const activeFilter = ref<'all' | 'active' | 'completed'>('all')
 
-const filteredMemos = computed(() => {
-  let result = memos.value
-
-  if (searchKeyword.value) {
-    const keyword = searchKeyword.value.toLowerCase()
-    result = result.filter(
-      memo =>
-        memo.title.toLowerCase().includes(keyword) ||
-        memo.content.toLowerCase().includes(keyword)
-    )
-  }
-
-  if (activeFilter.value === 'active') {
-    result = result.filter(memo => !memo.completed)
-  } else if (activeFilter.value === 'completed') {
-    result = result.filter(memo => memo.completed)
-  }
-
-  return result
-})
-
 const stats = computed(() => {
   const total = memos.value.length
   const completed = memos.value.filter(m => m.completed).length
@@ -47,7 +26,19 @@ const fetchMemos = async () => {
   loading.value = true
   error.value = null
   try {
-    memos.value = await memoApi.getAll()
+    const params: { completed?: boolean; keyword?: string } = {}
+    
+    if (activeFilter.value === 'active') {
+      params.completed = false
+    } else if (activeFilter.value === 'completed') {
+      params.completed = true
+    }
+    
+    if (searchKeyword.value.trim()) {
+      params.keyword = searchKeyword.value.trim()
+    }
+    
+    memos.value = await memoApi.getAll(params)
   } catch (e) {
     error.value = '获取备忘录失败，请稍后重试'
     console.error(e)
@@ -56,11 +47,41 @@ const fetchMemos = async () => {
   }
 }
 
+watch([searchKeyword, activeFilter], () => {
+  fetchMemos()
+})
+
+const getEmptyTitle = () => {
+  if (searchKeyword.value.trim()) {
+    return '没有找到匹配的备忘录'
+  }
+  if (activeFilter.value === 'active') {
+    return '没有进行中的备忘录'
+  }
+  if (activeFilter.value === 'completed') {
+    return '没有已完成的备忘录'
+  }
+  return '还没有备忘录'
+}
+
+const getEmptyMessage = () => {
+  if (searchKeyword.value.trim()) {
+    return '尝试其他关键词'
+  }
+  if (activeFilter.value === 'active') {
+    return '切换到"已完成"标签查看已完成的备忘'
+  }
+  if (activeFilter.value === 'completed') {
+    return '切换到"进行中"标签查看未完成的备忘'
+  }
+  return '点击上方按钮创建第一条备忘录吧'
+}
+
 const handleCreate = async (data: MemoDTO) => {
   try {
-    const newMemo = await memoApi.create(data)
-    memos.value.unshift(newMemo)
+    await memoApi.create(data)
     showForm.value = false
+    fetchMemos()
   } catch (e) {
     error.value = '创建失败，请重试'
     console.error(e)
@@ -70,13 +91,10 @@ const handleCreate = async (data: MemoDTO) => {
 const handleUpdate = async (data: MemoDTO) => {
   if (!editingMemo.value) return
   try {
-    const updated = await memoApi.update(editingMemo.value.id, data)
-    const index = memos.value.findIndex(m => m.id === updated.id)
-    if (index !== -1) {
-      memos.value[index] = updated
-    }
+    await memoApi.update(editingMemo.value.id, data)
     editingMemo.value = null
     showForm.value = false
+    fetchMemos()
   } catch (e) {
     error.value = '更新失败，请重试'
     console.error(e)
@@ -86,7 +104,7 @@ const handleUpdate = async (data: MemoDTO) => {
 const handleDelete = async (id: number) => {
   try {
     await memoApi.delete(id)
-    memos.value = memos.value.filter(m => m.id !== id)
+    fetchMemos()
   } catch (e) {
     error.value = '删除失败，请重试'
     console.error(e)
@@ -95,11 +113,8 @@ const handleDelete = async (id: number) => {
 
 const handleToggle = async (id: number) => {
   try {
-    const updated = await memoApi.toggle(id)
-    const index = memos.value.findIndex(m => m.id === id)
-    if (index !== -1) {
-      memos.value[index] = updated
-    }
+    await memoApi.toggle(id)
+    fetchMemos()
   } catch (e) {
     error.value = '操作失败，请重试'
     console.error(e)
@@ -190,7 +205,7 @@ onMounted(fetchMemos)
       </div>
 
       <!-- 空状态 -->
-      <div v-else-if="filteredMemos.length === 0" class="empty-state">
+      <div v-else-if="memos.length === 0" class="empty-state">
         <div class="empty-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
             <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" />
@@ -198,14 +213,14 @@ onMounted(fetchMemos)
             <path d="M12 11v6M9 14h6" />
           </svg>
         </div>
-        <h3>{{ searchKeyword ? '没有找到匹配的备忘录' : '还没有备忘录' }}</h3>
-        <p>{{ searchKeyword ? '尝试其他关键词' : '点击上方按钮创建第一条备忘录吧' }}</p>
+        <h3>{{ getEmptyTitle() }}</h3>
+        <p>{{ getEmptyMessage() }}</p>
       </div>
 
       <!-- 备忘录列表 -->
       <div v-else class="memo-grid">
         <MemoCard
-          v-for="(memo, index) in filteredMemos"
+          v-for="(memo, index) in memos"
           :key="memo.id"
           :memo="memo"
           :style="{ animationDelay: `${index * 0.05}s` }"

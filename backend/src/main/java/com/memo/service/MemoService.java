@@ -75,6 +75,18 @@ public class MemoService {
     }
     
     public List<Memo> searchMemos(String keyword) {
-        return memoRepository.findByTitleContainingIgnoreCaseOrderByCreatedAtDesc(keyword);
+        return memoRepository.findByTitleOrContentContainingIgnoreCaseOrderByCreatedAtDesc(keyword);
+    }
+    
+    public List<Memo> getMemosByFilter(Boolean completed, String keyword) {
+        if (completed != null && keyword != null && !keyword.trim().isEmpty()) {
+            return memoRepository.findByCompletedAndKeywordOrderByCreatedAtDesc(completed, keyword.trim());
+        } else if (keyword != null && !keyword.trim().isEmpty()) {
+            return memoRepository.findByTitleOrContentContainingIgnoreCaseOrderByCreatedAtDesc(keyword.trim());
+        } else if (completed != null) {
+            return memoRepository.findByCompletedOrderByCreatedAtDesc(completed);
+        } else {
+            return memoRepository.findAllByOrderByCreatedAtDesc();
+        }
     }
 }
